@@ -10,6 +10,7 @@ type Language = 'en' | 'pl'
 type Theme = 'light' | 'dark'
 
 const MapboxChargeMap = lazy(() => import('./MapboxChargeMap'))
+const apiBaseUrl = import.meta.env.VITE_API_BASE_URL?.replace(/\/+$/, '') ?? ''
 
 const copy = {
   en: {
@@ -82,7 +83,7 @@ export default function ChargeWiseApp() {
   }, [])
   useEffect(() => {
     const controller = new AbortController()
-    fetch('/api/chargers', { signal: controller.signal })
+    fetch(`${apiBaseUrl}/api/chargers`, { signal: controller.signal })
       .then((response) => {
         if (!response.ok) throw new Error('Could not load chargers from the server.')
         return response.json() as Promise<Charger[]>
@@ -101,7 +102,7 @@ export default function ChargeWiseApp() {
     return () => controller.abort()
   }, [])
   useEffect(() => {
-    fetch('/api/reservations')
+    fetch(`${apiBaseUrl}/api/reservations`)
       .then((response) => response.ok ? response.json() as Promise<Reservation[]> : Promise.reject(new Error('Could not load reservations.')))
       .then(setReservations)
       .catch(() => setReservationMessage(t.reservationsUnavailable))
@@ -116,7 +117,7 @@ export default function ChargeWiseApp() {
       return date.toISOString().slice(0, 10)
     })
     Promise.all(dates.map(async (date) => {
-      const response = await fetch(`/api/energy/mix?date=${date}`, { signal: controller.signal })
+      const response = await fetch(`${apiBaseUrl}/api/energy/mix?date=${date}`, { signal: controller.signal })
       if (!response.ok) throw new Error('Energy mix unavailable')
       return await response.json() as EnergyDay
     }))
@@ -131,7 +132,7 @@ export default function ChargeWiseApp() {
     const controller = new AbortController()
     setWindowLoading(true)
     setWindowError(false)
-    fetch(`/api/energy/best-window?hours=${windowHours}`, { signal: controller.signal })
+    fetch(`${apiBaseUrl}/api/energy/best-window?hours=${windowHours}`, { signal: controller.signal })
       .then((response) => {
         if (!response.ok) throw new Error('No forecast window available')
         return response.json() as Promise<BestWindow>
@@ -172,7 +173,7 @@ export default function ChargeWiseApp() {
     setReservationMessage('')
     try {
       const end = new Date(start.getTime() + reservationHours * 60 * 60 * 1000)
-      const response = await fetch('/api/reservations', {
+      const response = await fetch(`${apiBaseUrl}/api/reservations`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ chargerId: selectedCharger.id, userName: reservationName, startAt: start.toISOString(), endAt: end.toISOString() }),
@@ -196,7 +197,7 @@ export default function ChargeWiseApp() {
 
   async function cancelReservation(id: number) {
     try {
-      const response = await fetch(`/api/reservations/${id}`, { method: 'DELETE' })
+      const response = await fetch(`${apiBaseUrl}/api/reservations/${id}`, { method: 'DELETE' })
       if (!response.ok) throw new Error('Could not cancel this reservation.')
       setReservations((current) => current.map((reservation) => reservation.id === id ? { ...reservation, cancelled: true } : reservation))
       setReservationError(false)
